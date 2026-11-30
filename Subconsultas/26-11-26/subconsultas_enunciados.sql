@@ -149,16 +149,44 @@ FROM film
     JOIN subtabla_de_categoria USING (category_id);
 
 -- Consulta 12. Clientes con al menos un alquiler.
-SELECT CONCAT(first_name, ' ', last_name) AS nombre, COUNT(rental_id) FROM customer JOIN rental USING (customer_id) GROUP BY customer_id HAVING COUNT(rental_id) >= 1;
+SELECT customer_id, CONCAT(first_name, ' ', last_name) AS nombre, COUNT(rental_id) FROM customer JOIN rental USING (customer_id) GROUP BY customer_id;
 
-WITH clientes_con_alquileres AS
-	(SELECT CONCAT(first_name, ' ', last_name) AS nombre, COUNT(rental_id) FROM customer JOIN rental USING (customer_id) GROUP BY customer_id HAVING COUNT(rental_id) >= 1)
-SELECT CONCAT(first_name, ' ', last_name) AS cliente, COUNT(rental_id) AS num_alquileres
-FROM customer JOIN rental USING (customer_id)
-GROUP BY customer_id;
+SELECT DISTINCT customer_id FROM rental;
+
+SELECT * FROM customer WHERE customer_id IN (SELECT DISTINCT customer_id FROM rental);
+
+-- Clientes sin alquiler
+SELECT * FROM customer WHERE customer_id NOT IN (SELECT DISTINCT customer_id FROM rental);
+
+-- SOLUCIÓN: 
+SELECT * FROM customer WHERE customer_id IN (SELECT DISTINCT customer_id FROM rental);
 
 -- Consulta 13. Clientes con al menos un alquiler — segunda versión con WITH.
+-- No aporta mucho
 
+-- Consulta bonus: Saca el listado de nombres de actores que han participado en películas que duran más de 150 minutos.
+
+SELECT * FROM film WHERE length > 150;
+
+-- OPCIÓN 1
+WITH peliculas_de_mas_de_150 AS (SELECT * FROM film WHERE length > 150)
+SELECT DISTINCT actor.*
+FROM peliculas_de_mas_de_150 -- SIN USAR FILM
+	JOIN film_actor USING (film_id) 
+    JOIN actor USING (actor_id);
+    
+-- OPCIÓN 2
+WITH peliculas_de_mas_de_150 AS (SELECT film_id FROM film WHERE length > 150)
+SELECT DISTINCT actor.*
+FROM film_actor JOIN actor USING(actor_id)
+WHERE film_id IN (SELECT * FROM peliculas_de_mas_de_150);
+
+-- OPCIÓN 3
+SELECT DISTINCT actor_id FROM film_actor JOIN film USING (film_id) WHERE length > 150;
+WITH ids_actores_en_pelis_largas AS (SELECT DISTINCT actor_id FROM film_actor JOIN film USING (film_id) WHERE length > 150)
+SELECT *
+FROM actor
+	JOIN ids_actores_en_pelis_largas USING (actor_id);
 
 -- Consulta 14. Películas sin alquileres con NOT EXISTS.
 
