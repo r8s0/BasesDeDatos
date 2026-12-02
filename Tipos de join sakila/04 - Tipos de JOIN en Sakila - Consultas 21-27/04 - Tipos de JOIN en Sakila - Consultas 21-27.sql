@@ -14,6 +14,11 @@ SELECT f.film_id, f.title, f.rating, COUNT(i.inventory_id) AS num_ejemplares
 FROM film f
         LEFT JOIN inventory i ON (f.film_id = i.film_id AND store_id = 1)
 WHERE f.rating LIKE 'PG%'
+-- Filtro aquí por rating dado que por lo que se filtran son propiedades de la película. Aquí es seguro 
+-- filtrar por WHERE dado que estoy usando un LEFT JOIN y los atributos de la tabla principal, por lo que en este 
+-- caso no quita las filas con NULL y solo quita las filas que no cumplen el rating después del ON. Si 
+-- llego a filtrar por una columna de inventory se quitarían los valores que no cumplan la condición (las filas con NULL), 
+-- y aquí me interesa dejar hasta los que tienen 0, y filtrar aquí convertiría el LEFT JOIN en un INNER JOIN.
 GROUP BY f.film_id
 HAVING COUNT(i.inventory_id) < 3
 ORDER BY COUNT(i.inventory_id) ASC, title ASC;
@@ -32,7 +37,12 @@ film -> inventory
 SELECT f.film_id, f.title, f.length, COUNT(i.inventory_id) AS num_ejemplares
 FROM inventory i
         RIGHT JOIN film f ON (f.film_id = i.film_id AND i.store_id = 2)
-WHERE f.length >= 120 
+WHERE f.length >= 120
+-- Filtro aquí por duración dado que por lo que se filtran son propiedades de la película. Aquí es seguro 
+-- filtrar por WHERE dado que estoy usando un RIGHT JOIN y los atributos de la tabla principal, por lo que en este 
+-- caso no quita las filas con NULL y solo quita las filas que no cumplen la duración después del ON. Si 
+-- llego a filtrar por una columna de inventory se quitarían los valores que no cumplan la condición (las filas con NULL), 
+-- y aquí me interesa dejar hasta los que tienen 0, y filtrar aquí convertiría el RIGHT JOIN en un INNER JOIN.
 GROUP BY f.film_id
 HAVING COUNT(i.inventory_id) = 0
 ORDER BY f.title ASC;
@@ -53,6 +63,11 @@ SELECT c.customer_id, c.first_name, c.last_name, COUNT(r.rental_id) AS num_alqui
 FROM customer c
         LEFT JOIN rental r ON (c.customer_id = r.customer_id AND rental_date >= '2005-05-01' AND rental_date < '2005-06-01')
 WHERE c.active = 1 AND c.store_id = 1
+-- Filtro aquí por usuarios activos y store_id dado que por lo que se filtran son propiedades del cliente. Aquí es seguro 
+-- filtrar por WHERE dado que estoy usando un LEFT JOIN y los atributos de la tabla principal, por lo que en este 
+-- caso no quita las filas con NULL y solo quita las filas que no cumplen el active o la tienda asignada después del ON. Si 
+-- llego a filtrar por una columna de rental se quitarían los valores que no cumplan la condición (las filas con NULL), 
+-- y aquí me interesa dejar hasta los que tienen 0, y filtrar aquí convertiría el LEFT JOIN en un INNER JOIN.
 GROUP BY c.customer_id
 HAVING COUNT(r.rental_id) < 3
 ORDER BY COUNT(r.rental_id) ASC, c.customer_id ASC;
@@ -75,8 +90,13 @@ customer_id -> payment
 
 SELECT c.customer_id, c.first_name, c.last_name, COUNT(p.payment_id) AS num_pagos, SUM(p.amount) AS importe_total
 FROM customer c
-        RIGHT JOIN payment p ON c.customer_id = p.customer_id AND p.amount >= 6.00
+        RIGHT JOIN payment p ON (c.customer_id = p.customer_id AND p.amount >= 6.00)
 WHERE c.active = 1 AND c.store_id = 2
+-- Filtro aquí por usuarios activos y store_id dado que por lo que se filtran son propiedades del cliente. Aquí es seguro 
+-- filtrar por WHERE dado que estoy usando un RIGHT JOIN y los atributos de la tabla principal, por lo que en este 
+-- caso no quita las filas con NULL y solo quita las filas que no cumplen el active o la tienda asignada después del ON. Si 
+-- llego a filtrar por una columna de payment se quitarían los valores que no cumplan la condición (las filas con NULL), 
+-- y aquí me interesa dejar hasta los que tienen 0, y filtrar aquí convertiría el LEFT JOIN en un INNER JOIN.
 GROUP BY c.customer_id
 HAVING COUNT(p.payment_id) >= 5
 ORDER BY COUNT(p.payment_id) DESC, c.customer_id ASC;

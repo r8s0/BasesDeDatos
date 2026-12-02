@@ -166,6 +166,7 @@ SELECT * FROM customer WHERE customer_id IN (SELECT DISTINCT customer_id FROM re
 
 -- Consulta bonus: Saca el listado de nombres de actores que han participado en películas que duran más de 150 minutos.
 
+-- query de ayuda
 SELECT * FROM film WHERE length > 150;
 
 -- OPCIÓN 1
@@ -196,7 +197,6 @@ FROM actor
 
 -- Consulta 16. Películas nunca alquiladas, paso a paso — Paso 1.
 
-
 -- Consulta 17. Películas nunca alquiladas, paso a paso — Paso 2.
 
 
@@ -226,18 +226,87 @@ FROM actor
 
 -- Consulta 26. Número de alquileres por película.
 
+-- Opción 1
+SELECT film_id, title, COUNT(rental_id)
+FROM film
+        LEFT JOIN inventory USING (film_id)
+        LEFT JOIN rental USING (inventory_id)
+GROUP BY film_id;
+
+-- Opción 2
+
+-- subconsulta
+SELECT COUNT(rental_id) FROM rental r JOIN inventory i USING (inventory_id) WHERE i.film_id = f.film_id;
+
+-- solución
+SELECT film_id, title, (SELECT COUNT(rental_id) FROM rental r JOIN inventory i USING (inventory_id) WHERE i.film_id = f.film_id) AS num_alquileres
+FROM film AS f;
 
 -- Consulta 27. Número de alquileres por película — segunda versión con WITH.
 
-
 -- Consulta 28. Importe pagado por cada cliente.
 
+SELECT * FROM customer;
+
+SELECT SUM(amount) FROM payment payment_dentro WHERE customer_fuera.customer_id = payment_dentro.customer_id;
+
+SELECT customer_id, first_name, last_name, (SELECT SUM(amount) FROM payment payment_dentro WHERE customer_fuera.customer_id = payment_dentro.customer_id) AS total_pagado
+FROM customer AS customer_fuera;
+
+## Para practicar
+/* 1) Muestra cada película junto con el número de copias que tiene en inventario.
+Pista. Mantén la referencia a la película exterior. Dentro solo necesitas la tabla que
+contiene las copias.*/
+
+-- query de ayuda
+SELECT * FROM inventory;
+
+-- subconsulta
+SELECT COUNT(inventory_id) FROM inventory inventory_dentro WHERE film_fuera.film_id = inventory_dentro.film_id;
+
+-- solución
+SELECT title, (SELECT COUNT(inventory_id) FROM inventory inventory_dentro WHERE film_fuera.film_id = inventory_dentro.film_id) AS num_copias
+FROM film AS film_fuera;
+
+/* 2) Muestra el identificador, el nombre y el apellido de cada actor, junto con la duración
+de la película más larga en la que haya participado. Si un actor no tiene películas, debe
+aparecer con NULL en la columna calculada.
+Comprueba. Si dos películas de un mismo actor comparten la duración máxima, la
+consulta exterior debe seguir devolviendo una sola fila para ese actor.*/
+
+-- query de ayuda
+SELECT * FROM film;
+
+-- subconsulta
+SELECT MAX(length)
+FROM film AS film_dentro
+        RIGHT JOIN film_actor AS filmactor_dentro USING (film_id)
+WHERE filmactor_dentro.actor_id = actor_fuera.actor_id;
+
+-- solución
+SELECT actor_id, first_name, last_name, (SELECT MAX(length) FROM film AS film_dentro RIGHT JOIN film_actor AS filmactor_dentro USING (film_id) WHERE filmactor_dentro.actor_id = actor_fuera.actor_id) AS pelicula_mas_larga
+FROM actor AS actor_fuera;
+
+-- Saca la duración de la película más larga del actor 15.
+
+SELECT actor_id, first_name, last_name, (SELECT MAX(length) FROM film AS film_dentro JOIN film_actor AS filmactor_dentro USING (film_id) WHERE filmactor_dentro.actor_id = actor_fuera.actor_id) AS pelicula_mas_larga
+FROM actor AS actor_fuera 
+WHERE actor_id = 15;
 
 -- Consulta 29. Importe pagado por cada cliente — segunda versión con WITH.
 
 
 -- Consulta 30. Recuento de películas por categoría.
 
+-- query de ayuda
+SELECT * FROM category;
+
+-- subconsulta
+SELECT COUNT(film_id) FROM film AS film_dentro JOIN film_category AS filmcategory_dentro USING (film_id) WHERE category_fuera.category_id = filmcategory_dentro.category_id;
+
+-- solución
+SELECT category_id, name, (SELECT COUNT(film_id) FROM film AS film_dentro JOIN film_category AS filmcategory_dentro USING (film_id) WHERE category_fuera.category_id = filmcategory_dentro.category_id) AS num_peliculas
+FROM category AS category_fuera;
 
 -- Consulta 31. Recuento de películas por categoría — segunda versión con WITH.
 
