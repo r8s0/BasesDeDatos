@@ -152,12 +152,11 @@ FROM film f
         -- Filtro aquí el precio mínimo dado que me interesa descartar los pagos que no cumplan el mínimo
         -- pero mantener los alquileres.
 WHERE f.rating = 'R' AND f.length >= 120
--- Filtro aquí por rating y duración dado que por lo que se filtran son propiedades de la película. 
--- Aquí es seguro filtrar por WHERE dado que estoy usando un LEFT JOIN y los atributos de la tabla principal,
--- por lo que en este caso no quita las filas con NULL y solo quita las filas que no cumplen el rating o la 
--- duración después del ON. Si llego a filtrar por una columna de rental o payment se quitarían los valores 
--- que no cumplan la condición (las filas con NULL), y aquí me interesa dejar hasta los que tienen 0, y 
--- filtrar aquí convertiría el LEFT JOIN en un INNER JOIN.
+-- Filtro aquí por rating y duración dado que por lo que se filtran son propiedades de la película. Aquí es seguro 
+-- filtrar por WHERE dado que estoy usando un LEFT JOIN y los atributos de la tabla principal, por lo que en este 
+-- caso no quita las filas con NULL y solo quita las filas que no cumplen el rating o la duración después del ON. Si 
+-- llego a filtrar por una columna de rental o payment se quitarían los valores que no cumplan la condición (las filas con NULL), 
+-- y aquí me interesa dejar hasta los que tienen 0, y filtrar aquí convertiría el LEFT JOIN en un INNER JOIN.
 GROUP BY f.film_id
 HAVING COUNT(DISTINCT r.rental_id) < 3
 -- Filtro aquí el COUNT(DISTINCT rental_id) dado que el "COUNT()" siempre se ejecuta después de agrupar al ser una 
