@@ -10,13 +10,13 @@ use sakila;
 film -> inventory
  */
 
-SELECT f.film_id, title, rating, COUNT(inventory_id) AS num_ejemplares
+SELECT f.film_id, f.title, f.rating, COUNT(i.inventory_id) AS num_ejemplares
 FROM film f
         LEFT JOIN inventory i ON (f.film_id = i.film_id AND store_id = 1)
-WHERE rating LIKE 'PG%'
+WHERE f.rating LIKE 'PG%'
 GROUP BY f.film_id
-HAVING COUNT(inventory_id) < 3
-ORDER BY COUNT(inventory_id) ASC, title ASC;
+HAVING COUNT(i.inventory_id) < 3
+ORDER BY COUNT(i.inventory_id) ASC, title ASC;
 
 ## CONSULTA 22 - Películas sin copias en la tienda 2
 
@@ -29,13 +29,13 @@ ORDER BY COUNT(inventory_id) ASC, title ASC;
 film -> inventory
 */
 
-SELECT f.film_id, f.title, f.length, COUNT(inventory_id) AS num_ejemplares
+SELECT f.film_id, f.title, f.length, COUNT(i.inventory_id) AS num_ejemplares
 FROM inventory i
         RIGHT JOIN film f ON (f.film_id = i.film_id AND i.store_id = 2)
-WHERE length >= 120 
+WHERE f.length >= 120 
 GROUP BY f.film_id
-HAVING COUNT(inventory_id) = 0
-ORDER BY title ASC;
+HAVING COUNT(i.inventory_id) = 0
+ORDER BY f.title ASC;
 
 ## CONSULTA 23 - Clientes de la tienda 1 con pocos alquileres
 
@@ -73,13 +73,13 @@ ORDER BY COUNT(r.rental_id) ASC, c.customer_id ASC;
 customer_id -> payment
 */
 
-SELECT c.customer_id, c.first_name, c.last_name, COUNT(payment_id) AS num_pagos, SUM(amount) AS importe_total
+SELECT c.customer_id, c.first_name, c.last_name, COUNT(p.payment_id) AS num_pagos, SUM(p.amount) AS importe_total
 FROM customer c
-        RIGHT JOIN payment p ON c.customer_id = p.customer_id AND amount >= 6.00
+        RIGHT JOIN payment p ON c.customer_id = p.customer_id AND p.amount >= 6.00
 WHERE c.active = 1 AND c.store_id = 2
-GROUP BY customer_id
-HAVING COUNT(payment_id) >= 5
-ORDER BY COUNT(payment_id) DESC, customer_id ASC;
+GROUP BY c.customer_id
+HAVING COUNT(p.payment_id) >= 5
+ORDER BY COUNT(p.payment_id) DESC, c.customer_id ASC;
 
 ## CONSULTA 25 - Copias y alquileres en la tienda 1
 
@@ -96,10 +96,10 @@ film -> inventory -> rental
 
 SELECT f.film_id, f.title, COUNT(i.inventory_id) AS num_ejemplares, COUNT(r.rental_id) AS num_alquileres
 FROM film f
-        LEFT JOIN inventory i ON (f.film_id = i.film_id AND store_id = 1)
-        LEFT JOIN rental r ON (i.inventory_id = r.inventory_id AND rental_date >= '2005-05-01' AND rental_date < '2005-06-01')
-WHERE rating LIKE '%PG-13%' AND length >= 90
-GROUP BY film_id
+        LEFT JOIN inventory i ON (f.film_id = i.film_id AND i.store_id = 1)
+        LEFT JOIN rental r ON (i.inventory_id = r.inventory_id AND r.rental_date >= '2005-05-01' AND r.rental_date < '2005-06-01')
+WHERE f.rating LIKE '%PG-13%' AND f.length >= 90
+GROUP BY f.film_id
 HAVING COUNT(r.rental_id) < 5
 ORDER BY COUNT(r.rental_id) ASC, title ASC;
 
@@ -120,9 +120,9 @@ FROM film f
         RIGHT JOIN film_actor fa ON (f.film_id = fa.film_id)
         RIGHT JOIN actor a ON (fa.actor_id = a.actor_id AND a.last_name LIKE 'B%')
 WHERE f.rating = 'R'
-GROUP BY actor_id
+GROUP BY a.actor_id
 HAVING COUNT(f.film_id) >= 4
-ORDER BY COUNT(f.film_id) DESC, actor_id ASC;
+ORDER BY COUNT(f.film_id) DESC, a.actor_id ASC;
 
 ## CONSULTA 27 - Alquileres y pagos de películas R en la tienda 2
 
