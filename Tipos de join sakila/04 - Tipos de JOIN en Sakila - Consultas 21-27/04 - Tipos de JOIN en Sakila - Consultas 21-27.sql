@@ -148,7 +148,7 @@ FROM film f
         LEFT JOIN rental r ON (i.inventory_id = r.inventory_id AND r.rental_date >= '2005-05-01' AND r.rental_date < '2005-06-01')
         -- Filtro aquí el rental_date para que los alquileres fuera de mayo no cuenten y la película siga 
         -- apareciendo.
-        LEFT JOIN payment p ON(r.rental_id = p.rental_id AND p.amount >= 4.00)
+        LEFT JOIN payment p ON (r.rental_id = p.rental_id AND p.amount >= 4.00)
         -- Filtro aquí el precio mínimo dado que me interesa descartar los pagos que no cumplan el mínimo
         -- pero mantener los alquileres.
 WHERE f.rating = 'R' AND f.length >= 120
