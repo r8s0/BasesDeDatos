@@ -12,15 +12,19 @@ film -> inventory
 
 SELECT f.film_id, f.title, f.rating, COUNT(i.inventory_id) AS num_ejemplares
 FROM film f
-        LEFT JOIN inventory i ON (f.film_id = i.film_id AND store_id = 1)
+        LEFT JOIN inventory i ON (f.film_id = i.film_id AND i.store_id = 1)
+        -- Filtro aquí el store_id dado que la condición es que las copias sean de la tienda 1 pero si
+        -- alguna copia no es de la tienda 1, quiero descartarla pero manteniendo la película.
 WHERE f.rating LIKE 'PG%'
 -- Filtro aquí por rating dado que por lo que se filtran son propiedades de la película. Aquí es seguro 
--- filtrar por WHERE dado que estoy usando un LEFT JOIN y los atributos de la tabla principal, por lo que en este 
+-- filtrar por WHERE dado que estoy usando un LEFT JOIN y los atributos de la tabla principal (film), (Al usar LEFT JOIN la tengo que poner la primera para ello), por lo que en este 
 -- caso no quita las filas con NULL y solo quita las filas que no cumplen el rating después del ON. Si 
 -- llego a filtrar por una columna de inventory se quitarían los valores que no cumplan la condición (las filas con NULL), 
 -- y aquí me interesa dejar hasta los que tienen 0, y filtrar aquí convertiría el LEFT JOIN en un INNER JOIN.
 GROUP BY f.film_id
 HAVING COUNT(i.inventory_id) < 3
+-- Filtro aquí el COUNT(i.inventory_id) dado que el "COUNT()" siempre se ejecuta después de agrupar al ser una 
+-- función de agregación, por lo que no se puede filtrar en un WHERE.
 ORDER BY COUNT(i.inventory_id) ASC, title ASC;
 
 ## CONSULTA 22 - Películas sin copias en la tienda 2
@@ -37,14 +41,18 @@ film -> inventory
 SELECT f.film_id, f.title, f.length, COUNT(i.inventory_id) AS num_ejemplares
 FROM inventory i
         RIGHT JOIN film f ON (f.film_id = i.film_id AND i.store_id = 2)
+        -- Filtro aquí el store_id dado que la condición es que las copias sean de la tienda 2 pero si
+        -- alguna copia no es de la tienda 2, quiero descartarla pero manteniendo la película.
 WHERE f.length >= 120
 -- Filtro aquí por duración dado que por lo que se filtran son propiedades de la película. Aquí es seguro 
--- filtrar por WHERE dado que estoy usando un RIGHT JOIN y los atributos de la tabla principal, por lo que en este 
+-- filtrar por WHERE dado que estoy usando un RIGHT JOIN y los atributos de la tabla principal (film), (por eso tengo que colocarla en último lugar porque estoy usando RIGHT JOIN), por lo que en este 
 -- caso no quita las filas con NULL y solo quita las filas que no cumplen la duración después del ON. Si 
 -- llego a filtrar por una columna de inventory se quitarían los valores que no cumplan la condición (las filas con NULL), 
 -- y aquí me interesa dejar hasta los que tienen 0, y filtrar aquí convertiría el RIGHT JOIN en un INNER JOIN.
 GROUP BY f.film_id
 HAVING COUNT(i.inventory_id) = 0
+-- Filtro aquí el COUNT(i.inventory_id) dado que el "COUNT()" siempre se ejecuta después de agrupar al ser una 
+-- función de agregación, por lo que no se puede filtrar en un WHERE.
 ORDER BY f.title ASC;
 
 ## CONSULTA 23 - Clientes de la tienda 1 con pocos alquileres
@@ -61,20 +69,29 @@ customer -> rental
 
 SELECT c.customer_id, c.first_name, c.last_name, COUNT(r.rental_id) AS num_alquileres
 FROM customer c
-        LEFT JOIN rental r ON (c.customer_id = r.customer_id AND rental_date >= '2005-05-01' AND rental_date < '2005-06-01')
+        LEFT JOIN rental r ON (c.customer_id = r.customer_id AND r.rental_date >= '2005-05-01' AND r.rental_date < '2005-06-01')
+        -- Filtro aquí el rental_date para que los alquileres fuera de mayo no cuenten y el cliente siga 
+        -- apareciendo.
 WHERE c.active = 1 AND c.store_id = 1
 -- Filtro aquí por usuarios activos y store_id dado que por lo que se filtran son propiedades del cliente. Aquí es seguro 
--- filtrar por WHERE dado que estoy usando un LEFT JOIN y los atributos de la tabla principal, por lo que en este 
+-- filtrar por WHERE dado que estoy usando un LEFT JOIN y los atributos de la tabla principal (customer), (por eso, al usar LEFT JOIN, coloco la tabla a la izquierda como primera tabla), por lo que en este 
 -- caso no quita las filas con NULL y solo quita las filas que no cumplen el active o la tienda asignada después del ON. Si 
 -- llego a filtrar por una columna de rental se quitarían los valores que no cumplan la condición (las filas con NULL), 
 -- y aquí me interesa dejar hasta los que tienen 0, y filtrar aquí convertiría el LEFT JOIN en un INNER JOIN.
 GROUP BY c.customer_id
 HAVING COUNT(r.rental_id) < 3
+-- Filtro aquí el COUNT(r.rental_id) dado que el "COUNT()" siempre se ejecuta después de agrupar al ser una 
+-- función de agregación, por lo que no se puede filtrar en un WHERE.
 ORDER BY COUNT(r.rental_id) ASC, c.customer_id ASC;
 
--- Regla para recordar: 
+-- --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+-- Regla GENERAL para recordar: 
 -- En un LEFT JOIN, filtra la tabla izquierda en el WHERE y la derecha en el ON. 
 -- En un RIGHT JOIN es al revés, porque la tabla que se conserva es la de la derecha.
+-- --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+-- Regla MÁS PRECISA para recordar:
+-- La regla general está bien, pero es mejor decir que la tabla que se conserva se filtra en el WHERE, la otra en el ON.
+-- --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 ## CONSULTA 24 - Pagos de clientes de la tienda 2
 
@@ -85,20 +102,24 @@ ORDER BY COUNT(r.rental_id) ASC, c.customer_id ASC;
 # Orden: De más a menos pagos. Si empatan, por customer_id ascendente.
 
 /* TABLAS QUE NECESITO:
-customer_id -> payment
+customer -> payment
 */
 
 SELECT c.customer_id, c.first_name, c.last_name, COUNT(p.payment_id) AS num_pagos, SUM(p.amount) AS importe_total
-FROM customer c
-        RIGHT JOIN payment p ON (c.customer_id = p.customer_id AND p.amount >= 6.00)
+FROM payment p
+        RIGHT JOIN customer c ON (c.customer_id = p.customer_id AND p.amount >= 6.00)
+        -- Filtro aquí el amount para que los pagos menores que "6.00" no cuenten pero el cliente siga 
+        -- apareciendo.
 WHERE c.active = 1 AND c.store_id = 2
 -- Filtro aquí por usuarios activos y store_id dado que por lo que se filtran son propiedades del cliente. Aquí es seguro 
--- filtrar por WHERE dado que estoy usando un RIGHT JOIN y los atributos de la tabla principal, por lo que en este 
+-- filtrar por WHERE dado que estoy usando un RIGHT JOIN y los atributos de la tabla principal (customer), (es por eso que al usar RIGHT JOIN la coloco a la derecha, es decir, la última, para que sea la principal), por lo que en este 
 -- caso no quita las filas con NULL y solo quita las filas que no cumplen el active o la tienda asignada después del ON. Si 
 -- llego a filtrar por una columna de payment se quitarían los valores que no cumplan la condición (las filas con NULL), 
--- y aquí me interesa dejar hasta los que tienen 0, y filtrar aquí convertiría el LEFT JOIN en un INNER JOIN.
+-- y aquí me interesa dejar hasta los que tienen 0, y filtrar aquí convertiría el RIGHT JOIN en un INNER JOIN.
 GROUP BY c.customer_id
 HAVING COUNT(p.payment_id) >= 5
+-- Filtro aquí el COUNT(p.payment_id) dado que el "COUNT()" siempre se ejecuta después de agrupar al ser una 
+-- función de agregación, por lo que no se puede filtrar en un WHERE.
 ORDER BY COUNT(p.payment_id) DESC, c.customer_id ASC;
 
 ## CONSULTA 25 - Copias y alquileres en la tienda 1
@@ -114,13 +135,24 @@ ORDER BY COUNT(p.payment_id) DESC, c.customer_id ASC;
 film -> inventory -> rental
 */
 
-SELECT f.film_id, f.title, COUNT(i.inventory_id) AS num_ejemplares, COUNT(r.rental_id) AS num_alquileres
+SELECT f.film_id, f.title, COUNT(DISTINCT i.inventory_id) AS num_ejemplares, COUNT(r.rental_id) AS num_alquileres
 FROM film f
         LEFT JOIN inventory i ON (f.film_id = i.film_id AND i.store_id = 1)
+        -- Filtro aquí el store_id dado que la condición es que las copias sean de la tienda 1 pero si
+        -- alguna copia no es de la tienda 1, quiero descartarla pero manteniendo la película.
         LEFT JOIN rental r ON (i.inventory_id = r.inventory_id AND r.rental_date >= '2005-05-01' AND r.rental_date < '2005-06-01')
-WHERE f.rating LIKE '%PG-13%' AND f.length >= 90
+        -- Filtro aquí el rental_date para que los alquileres fuera de mayo no cuenten y la película siga 
+        -- apareciendo.
+WHERE f.rating = 'PG-13' AND f.length >= 90
+-- Filtro aquí por rating y duración dado que por lo que se filtran son propiedades de la película. Aquí es seguro 
+-- filtrar por WHERE dado que estoy usando un LEFT JOIN y los atributos de la tabla principal (film), (es por eso que al usar LEFT JOIN la coloco a la izquierda, es decir, la primera, para que sea la principal), por lo que en este 
+-- caso no quita las filas con NULL y solo quita las filas que no cumplen el rating "PG-13" o la duración mínima después del ON. Si 
+-- llego a filtrar por una columna de inventory o de rental se quitarían los valores que no cumplan la condición (las filas con NULL), 
+-- y aquí me interesa dejar hasta los que tienen 0, y filtrar aquí convertiría el LEFT JOIN en un INNER JOIN.
 GROUP BY f.film_id
 HAVING COUNT(r.rental_id) < 5
+-- Filtro aquí el COUNT(r.rental_id) dado que el "COUNT()" siempre se ejecuta después de agrupar al ser una 
+-- función de agregación, por lo que no se puede filtrar en un WHERE.
 ORDER BY COUNT(r.rental_id) ASC, title ASC;
 
 ## CONSULTA 26 - Actores en películas de clasificación R
@@ -137,11 +169,19 @@ actor -> film_actor -> film
 
 SELECT a.actor_id, a.first_name, a.last_name, COUNT(f.film_id) AS num_peliculas_r
 FROM film f
-        RIGHT JOIN film_actor fa ON (f.film_id = fa.film_id)
-        RIGHT JOIN actor a ON (fa.actor_id = a.actor_id AND a.last_name LIKE 'B%')
-WHERE f.rating = 'R'
+        RIGHT JOIN film_actor fa ON (f.film_id = fa.film_id AND f.rating = 'R')
+        -- Filtro aquí el rating para que las que no cumplan el rating "R" no cuenten pero los actores sigan
+        -- apareciendo.
+        RIGHT JOIN actor a ON (fa.actor_id = a.actor_id)
+WHERE a.last_name LIKE 'B%'
+-- Filtro aquí por el apellido del actor dado que por lo que se filtran son propiedades del actor. Aquí es seguro 
+-- filtrar por WHERE dado que no me piden incluir los actores que no empiecen por "B" y estoy usando un RIGHT JOIN con atributos de una tabla principal (actor), (es por eso que al usar RIGHT JOIN la coloco en la derecha del todo, es decir, la última), por lo que en este 
+-- caso no quita las filas con NULL, pero quita las filas que no cumplen que el apellido empiece por "B" después del ON. Si 
+-- llego a filtrar por una columna de film o de film_actor, se quitarían los valores que no cumplan la condición (las filas con NULL), además que filtrar aquí convertiría el RIGHT JOIN en un INNER JOIN.
 GROUP BY a.actor_id
 HAVING COUNT(f.film_id) >= 4
+-- Filtro aquí el COUNT(f.film_id) dado que el "COUNT()" siempre se ejecuta después de agrupar al ser una 
+-- función de agregación, por lo que no se puede filtrar en un WHERE.
 ORDER BY COUNT(f.film_id) DESC, a.actor_id ASC;
 
 ## CONSULTA 27 - Alquileres y pagos de películas R en la tienda 2
