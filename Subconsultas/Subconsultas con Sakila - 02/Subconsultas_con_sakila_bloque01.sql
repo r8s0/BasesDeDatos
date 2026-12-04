@@ -70,6 +70,10 @@ FROM
 GROUP BY num_alquileres
 ORDER BY num_alquileres ASC;
 
+-- Con subconsulta en el WHERE.
+
+
+
 -- Con WITH.
 WITH num_alquileres_por_cliente AS 
 	(SELECT customer_id, COUNT(rental_id) AS num_alquileres
