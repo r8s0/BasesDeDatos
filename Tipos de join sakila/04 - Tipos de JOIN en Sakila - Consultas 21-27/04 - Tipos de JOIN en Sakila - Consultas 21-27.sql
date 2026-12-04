@@ -200,7 +200,7 @@ ORDER BY COUNT(f.film_id) DESC, a.actor_id ASC;
 film -> inventory -> rental -> payment
 */
 
-SELECT f.film_id, f.title, COUNT(DISTINCT r.rental_id) AS num_alquileres, COUNT(p.payment_id) AS num_pagos, COALESCE(SUM(p.amount), 0) AS importe_total
+SELECT f.film_id, f.title, COUNT(DISTINCT r.rental_id) AS num_alquileres, COUNT(p.payment_id) AS num_pagos, COALESCE(SUM(p.amount), 0) AS importe_total -- En lugar de "COALESCE(SUM(amount), 0)" puedo usar "IFNULL(SUM(amount), 0)". ES EQUIVALENTE.
 FROM film f
         LEFT JOIN inventory i ON (f.film_id = i.film_id AND i.store_id = 2)
         -- Filtro aquí el store_id dado que la condición es que las copias sean de la tienda 2 pero si

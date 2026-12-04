@@ -11,7 +11,7 @@ Cada película debe aparecer una sola vez, aunque pertenezca a varias categoría
 cumplan la condición. No cuentes películas sin categoría para decidir qué categorías
 cumplen. Ordena por title y, en caso de empate, por film_id. */
 
--- 1) Categorías con más de 65 pelis.
+-- 1) Categorías con más de 65 pelis distintas.
 
 SELECT category_id
 FROM film_category
