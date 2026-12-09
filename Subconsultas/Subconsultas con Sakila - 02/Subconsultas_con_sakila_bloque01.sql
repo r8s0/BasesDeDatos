@@ -70,10 +70,6 @@ FROM
 GROUP BY num_alquileres
 ORDER BY num_alquileres ASC;
 
--- Con subconsulta en el WHERE.
-
-
-
 -- Con WITH.
 WITH num_alquileres_por_cliente AS 
 	(SELECT customer_id, COUNT(rental_id) AS num_alquileres
@@ -119,8 +115,17 @@ SELECT *
 FROM pagos p 
 	JOIN copias c USING (store_id);
 
--- Solución 2
-
+-- Solución 2 (CON JOIN DE CONSULTAS)
+SELECT *
+FROM 	(SELECT store_id, SUM(amount) AS total_pagado_clientes
+		 FROM customer c 
+			  JOIN payment p ON c.customer_id = p.customer_id
+		 GROUP BY c.store_id) AS pagos
+	JOIN
+		(SELECT store_id, COUNT(DISTINCT inventory_id) AS numero_copias
+		 FROM inventory
+		 GROUP BY store_id) AS copias
+	USING (store_id);
 
 ## Ejercicio 5:
 
@@ -150,17 +155,15 @@ estará vacío. No redondees antes de comparar. Ordena por total_pagado descende
 customer_id ascendente. */
 
 -- Importe medio pagado
-SELECT (SELECT SUM(amount) FROM payment) 
+SELECT (SELECT SUM(amount) FROM payment) -- Incluye en las sumas los pagos sin alquiler asociado. 
 			/ 
-		(SELECT COUNT(customer_id) FROM customer);
+		(SELECT COUNT(customer_id) FROM customer); -- Incluye los que no tienen pagos. 
 
 -- Solución
 SELECT customer_id, first_name, last_name, SUM(amount) AS total_pagado
 FROM customer JOIN payment USING (customer_id)
 GROUP BY customer_id
-HAVING SUM(amount) > ((SELECT SUM(amount) FROM payment) 
-						/ 
-					(SELECT COUNT(customer_id) FROM customer))
+HAVING SUM(amount) > ((SELECT SUM(amount) FROM payment) / (SELECT COUNT(customer_id) FROM customer))
 ORDER BY total_pagado DESC, customer_id ASC;
 
 ## Ejercicio 7:
@@ -181,14 +184,42 @@ SELECT film_id, title, rating, replacement_cost
 FROM film AS f_fuera
 WHERE replacement_cost > (SELECT AVG(replacement_cost) 
 						  FROM film AS f_dentro
-						  WHERE f_fuera.rating = f_dentro.rating) -- Aquí hay que relacionar el film de fuera con el de dentro para comparar solo la película con la categoría a la que pertenece.
+						  WHERE f_fuera.rating = f_dentro.rating) -- Aquí hay que relacionar el film de fuera con el de dentro para comparar la película con la media de la categoría a la que pertenece.
 ORDER BY rating, replacement_cost DESC, film_id;
 
 -- Otra solución
-WITH media_por_rating AS (SELECT rating, AVG(replacement_cost) AS media_subq
+WITH media_por_rating AS (SELECT rating, AVG(replacement_cost) AS media
 						  FROM film
 						  GROUP BY rating)
 SELECT film_id, title, rating, replacement_cost
-FROM film JOIN media_por_rating USING (rating)
-WHERE replacement_cost > media_por_rating.media_subq
+FROM film 
+	JOIN media_por_rating USING (rating)
+WHERE replacement_cost > media_por_rating.media
 ORDER BY rating, replacement_cost DESC, film_id;
+
+## Ejercicio 8:
+
+/* Obtén los clientes cuyo importe total pagado sea estrictamente superior al total pagado por cada uno de los demás clientes asignados a su misma tienda mediante
+customer.store_id. Cuenta todos los pagos del cliente, incluidos los que carezcan de
+alquiler asociado, y asigna total cero a los clientes sin pagos. Si dos o más clientes empatan en el mayor total de una tienda, no muestres ninguno de ellos. Una tienda con un
+único cliente lo selecciona, aunque no tenga pagos; una tienda sin clientes no aporta
+filas. Muestra store_id, customer_id, first_name, last_name y total_pagado, una vez por
+cliente, ordenados por store_id y customer_id. */
+
+-- Total pagado por clientes
+SELECT c.customer_id, first_name, last_name, COALESCE(SUM(amount), 0) AS total_pagado, c.store_id
+FROM customer c 
+	LEFT JOIN payment p USING (customer_id)
+GROUP BY customer_id;
+
+-- Solución (Comparación con otros clientes de su misma tienda)
+SELECT c_fuera.customer_id, c_fuera.first_name, c_fuera.last_name, COALESCE(SUM(p_fuera.amount), 0) AS total_pagado, c_fuera.store_id
+FROM customer c_fuera 
+	LEFT JOIN payment p_fuera USING (customer_id)
+GROUP BY customer_id
+HAVING COALESCE(SUM(p_fuera.amount), 0) > ALL (SELECT COALESCE(SUM(p_dentro.amount), 0) -- Ver si hay alguna otra alternativa al ALL.
+								  FROM customer c_dentro 
+									   LEFT JOIN payment p_dentro USING (customer_id)
+								  WHERE c_fuera.store_id = c_dentro.store_id AND c_fuera.customer_id != c_dentro.customer_id
+								  GROUP BY customer_id)
+ORDER BY c_fuera.store_id, c_fuera.customer_id;

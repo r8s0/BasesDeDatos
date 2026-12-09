@@ -28,7 +28,7 @@ WHERE film_id IN
 	HAVING COUNT(rental_id) >= 30)
 GROUP BY actor_id;
 
--- Resultado.
+-- Solución
 SELECT actor_id, first_name, last_name
 FROM actor
 WHERE actor_id IN 
@@ -79,7 +79,7 @@ WHERE film_id IN
 		GROUP BY actor_id 
 		HAVING AVG(length) > 130));
 
--- Resultado. 
+-- Solución 
 SELECT inventory_id, film_id, store_id
 FROM inventory
 WHERE inventory_id IN 
@@ -94,7 +94,7 @@ WHERE inventory_id IN
 			HAVING AVG(length) > 130)))
 ORDER BY film_id, store_id, inventory_id;
 
--- Resultado más limpio (elimino (SELECT inventory_id FROM inventory WHERE film_id IN) de la linea 86-88 dado que es una vuelta innecesaria. 
+-- Solución más limpia (elimino (SELECT inventory_id FROM inventory WHERE film_id IN) de la linea 86-88 dado que es una vuelta innecesaria. 
 SELECT inventory_id, film_id, store_id
 FROM inventory
 WHERE film_id IN 
@@ -105,3 +105,74 @@ WHERE film_id IN
 			GROUP BY actor_id 
 			HAVING AVG(length) > 130))
 ORDER BY film_id, store_id, inventory_id;
+
+## Ejercicio 3:
+
+/* Para cada clasificación por edades (rating) presente en el catálogo, muestra rating,
+minimo_actores, maximo_actores y numero_peliculas. Los dos primeros valores son el
+menor y el mayor número de actores distintos en el reparto de una película de esa
+clasificación; el último es su número de títulos. Cada película cuenta una vez, tenga o
+no inventario o alquileres; las películas sin reparto tienen cero actores. Si hay películas
+con rating nulo, reúne esas películas en una fila propia. No muestres clasificaciones sin
+películas. Ordena primero la fila de valor nulo si existe y después las clasificaciones en el
+orden de Sakila: G, PG, PG-13, R y NC-17. */
+
+-- actores por película
+SELECT film_id, rating, COUNT(actor_id) AS num_actores
+FROM film LEFT JOIN film_actor USING (film_id)
+GROUP BY film_id;
+
+-- Solución (agrupar por rating)
+SELECT rating, MIN(num_actores) AS minimo_actores, MAX(num_actores) AS maximo_actores, COUNT(film_id) AS numero_peliculas 
+FROM (SELECT film_id, rating, COUNT(actor_id) AS num_actores
+	  FROM film 
+			LEFT JOIN film_actor USING (film_id)
+	  GROUP BY film_id) AS actores_por_pelicula
+GROUP BY rating
+ORDER BY rating; -- No entiendo lo de ordena primero la fila de valor nulo si existe.
+
+## Ejercicio 4:
+
+/* Para cada categoría registrada, muestra category_id, name, recaudacion y coste_copias.
+recaudacion es la suma de los pagos asociados a los alquileres de sus películas, por
+todas las copias y tiendas; los pagos sin rental_id no se atribuyen a ninguna categoría.
+coste_copias es la suma del replacement_cost de cada ejemplar físico de esas películas,
+contando una vez cada inventory_id, aunque nunca se haya alquilado. Una película
+perteneciente a varias categorías aporta sus pagos y copias una vez a cada categoría.
+Incluye las categorías sin películas, sin copias o sin pagos, con cero en la magnitud
+correspondiente. Muestra una fila por categoría, ordenada por category_id. */
+
+-- Recaudación por categoría
+SELECT name, SUM(amount) AS recaudacion
+FROM category 
+	LEFT JOIN film_category USING (category_id) 
+    LEFT JOIN inventory USING (film_id) 
+    LEFT JOIN rental USING (inventory_id) 
+    LEFT JOIN payment USING (rental_id)
+GROUP BY category_id;
+
+-- Coste de copias por categoría (Mediante RIGHT JOIN para conservar las películas que no tienen inventory)
+SELECT SUM(replacement_cost)
+FROM category 
+	RIGHT JOIN film_category USING (category_id)
+    RIGHT JOIN film USING (film_id)
+    RIGHT JOIN inventory USING (film_id)
+GROUP BY category_id; 
+
+-- Solución
+SELECT c_fuera.category_id, c_fuera.name, COALESCE(recaudacion, 0) AS recaudacion, COALESCE(coste_copias, 0) AS coste_copias
+FROM category c_fuera
+	LEFT JOIN (SELECT c_dentro1.category_id, c_dentro1.name, SUM(p.amount) AS recaudacion
+			   FROM category c_dentro1
+					LEFT JOIN film_category fc_dentro1 USING (category_id) 
+					LEFT JOIN inventory i_dentro1 USING (film_id) 
+					LEFT JOIN rental r USING (inventory_id) 
+					LEFT JOIN payment p USING (rental_id)
+			   GROUP BY c_dentro1.category_id) AS recaudacion_por_categoria USING (category_id)
+	LEFT JOIN (SELECT c_dentro2.category_id, SUM(f.replacement_cost) AS coste_copias
+			   FROM category c_dentro2
+					RIGHT JOIN film_category fc_dentro2 USING (category_id)
+					RIGHT JOIN film f USING (film_id)
+					RIGHT JOIN inventory i_dentro2 USING (film_id)
+			   GROUP BY category_id) AS coste_copias_por_categoria USING (category_id)
+ORDER BY c_fuera.category_id;
