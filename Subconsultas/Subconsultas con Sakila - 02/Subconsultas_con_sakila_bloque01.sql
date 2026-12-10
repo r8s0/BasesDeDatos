@@ -112,8 +112,8 @@ WITH pagos AS (SELECT store_id, SUM(amount) AS total_pagado_clientes
 			   FROM inventory
 		       GROUP BY store_id)
 SELECT *
-FROM pagos p 
-	JOIN copias c USING (store_id);
+FROM pagos
+	JOIN copias USING (store_id);
 
 -- Solución 2 (CON JOIN DE CONSULTAS)
 SELECT *
@@ -126,6 +126,9 @@ FROM 	(SELECT store_id, SUM(amount) AS total_pagado_clientes
 		 FROM inventory
 		 GROUP BY store_id) AS copias
 	USING (store_id);
+    
+-- Solución 3 (CON WITH - SOLUCIÓN DE VICTOR) (Hacer en casa)
+
 
 ## Ejercicio 5:
 
@@ -213,13 +216,20 @@ FROM customer c
 GROUP BY customer_id;
 
 -- Solución (Comparación con otros clientes de su misma tienda)
-SELECT c_fuera.customer_id, c_fuera.first_name, c_fuera.last_name, COALESCE(SUM(p_fuera.amount), 0) AS total_pagado, c_fuera.store_id
+SELECT c_fuera.store_id, c_fuera.customer_id, c_fuera.first_name, c_fuera.last_name, COALESCE(SUM(p_fuera.amount), 0) AS total_pagado
 FROM customer c_fuera 
 	LEFT JOIN payment p_fuera USING (customer_id)
 GROUP BY customer_id
 HAVING COALESCE(SUM(p_fuera.amount), 0) > ALL (SELECT COALESCE(SUM(p_dentro.amount), 0) -- Ver si hay alguna otra alternativa al ALL.
-								  FROM customer c_dentro 
-									   LEFT JOIN payment p_dentro USING (customer_id)
-								  WHERE c_fuera.store_id = c_dentro.store_id AND c_fuera.customer_id != c_dentro.customer_id
-								  GROUP BY customer_id)
+											   FROM customer c_dentro 
+												   LEFT JOIN payment p_dentro USING (customer_id)
+											   WHERE c_fuera.store_id = c_dentro.store_id AND c_fuera.customer_id != c_dentro.customer_id
+											   GROUP BY customer_id)
 ORDER BY c_fuera.store_id, c_fuera.customer_id;
+
+-- Solución clase (Hacer en casa)
+SELECT store_id, customer_id, first_name, last_name, SUM(amount)
+FROM customer cfuera
+	JOIN payment p USING (customer_id)
+GROUP BY cfuera.customer_id
+HAVING SUM(amount) > (SELECT )

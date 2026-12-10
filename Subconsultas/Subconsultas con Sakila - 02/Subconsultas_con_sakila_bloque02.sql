@@ -13,12 +13,13 @@ Ordena por last_name, first_name y actor_id. */
 
 -- Peliculas con 30 o más alquileres.
 SELECT film_id
-FROM film JOIN inventory USING (film_id) JOIN rental USING (inventory_id)
+FROM film 
+	JOIN inventory USING (film_id) 
+    JOIN rental USING (inventory_id)
 GROUP BY film_id
 HAVING COUNT(rental_id) >= 30;
 
 -- Actores que salen en las películas con más de 30 alquileres. 
-
 SELECT actor_id
 FROM film_actor
 WHERE film_id IN 
@@ -29,16 +30,15 @@ WHERE film_id IN
 GROUP BY actor_id;
 
 -- Solución
-SELECT actor_id, first_name, last_name
+SELECT DISTINCT actor_id, first_name, last_name -- En actor_id necesito poner DISTINCT para contar solo una vez a los actores o GROUP BY para agrupar por ellos y que salgan solo una vez.
 FROM actor
-WHERE actor_id IN 
-	(SELECT actor_id
-	FROM film_actor
-	WHERE film_id IN 
-		(SELECT film_id
-		FROM inventory JOIN rental USING (inventory_id)
-		GROUP BY film_id
-		HAVING COUNT(rental_id) >= 30))
+	JOIN film_actor USING (actor_id)
+WHERE film_id IN 
+	(SELECT film_id
+	 FROM inventory 
+		JOIN rental USING (inventory_id)
+	 GROUP BY film_id
+	 HAVING COUNT(rental_id) >= 30)
 ORDER BY last_name, first_name, actor_id;
 
 ## Ejercicio 2:
@@ -63,47 +63,81 @@ SELECT film_id
 FROM film_actor 
 WHERE actor_id IN 
 	(SELECT actor_id 
-	FROM film_actor 
+	 FROM film_actor 
 		JOIN film USING (film_id) 
-	GROUP BY actor_id 
-	HAVING AVG(length) > 130);
+	 GROUP BY actor_id 
+	 HAVING AVG(length) > 130);
     
 -- 3) Qué copias tienen las películas en las que salen los actores con duración media superior a 130 minutos.
 SELECT inventory_id
 FROM inventory 
 WHERE film_id IN 
-	(SELECT film_id FROM film_actor WHERE actor_id IN 
+	(SELECT film_id 
+     FROM film_actor 
+	 WHERE actor_id IN 
 		(SELECT actor_id 
-		FROM film_actor 
-			JOIN film USING (film_id) 
-		GROUP BY actor_id 
-		HAVING AVG(length) > 130));
+		 FROM film_actor 
+			 JOIN film USING (film_id) 
+		 GROUP BY actor_id 
+		 HAVING AVG(length) > 130));
 
 -- Solución 
 SELECT inventory_id, film_id, store_id
 FROM inventory
 WHERE inventory_id IN 
 	(SELECT inventory_id
-	FROM inventory 
-	WHERE film_id IN 
-		(SELECT film_id FROM film_actor WHERE actor_id IN 
+	 FROM inventory 
+	 WHERE film_id IN 
+		(SELECT film_id 
+         FROM film_actor 
+         WHERE actor_id IN 
 			(SELECT actor_id 
-			FROM film_actor 
-				JOIN film USING (film_id) 
-			GROUP BY actor_id 
-			HAVING AVG(length) > 130)))
+			 FROM film_actor 
+				 JOIN film USING (film_id) 
+			 GROUP BY actor_id 
+			 HAVING AVG(length) > 130)))
 ORDER BY film_id, store_id, inventory_id;
 
--- Solución más limpia (elimino (SELECT inventory_id FROM inventory WHERE film_id IN) de la linea 86-88 dado que es una vuelta innecesaria. 
+-- Solución más limpia (elimino ("SELECT inventory_id FROM inventory WHERE film_id IN") de la linea 88-90 dado que es una vuelta innecesaria dado que la tabla "inventory" ya contiene film_id. 
 SELECT inventory_id, film_id, store_id
 FROM inventory
 WHERE film_id IN 
-		(SELECT film_id FROM film_actor WHERE actor_id IN 
+		(SELECT film_id 
+         FROM film_actor 
+		 WHERE actor_id IN 
 			(SELECT actor_id 
-			FROM film_actor 
-				JOIN film USING (film_id) 
-			GROUP BY actor_id 
-			HAVING AVG(length) > 130))
+			 FROM film_actor 
+				 JOIN film USING (film_id) 
+			 GROUP BY actor_id 
+			 HAVING AVG(length) > 130))
+ORDER BY film_id, store_id, inventory_id;
+
+-- Solución (CON WITH)
+WITH copias_peliculas_con_actores_con_duracion_media_mayor_130 AS (SELECT inventory_id, film_id, store_id
+																   FROM inventory 
+																   WHERE film_id IN 
+																		(SELECT film_id 
+																		 FROM film_actor 
+																		 WHERE actor_id IN 
+																			(SELECT actor_id 
+																			 FROM film_actor 
+																				 JOIN film USING (film_id) 
+																			 GROUP BY actor_id 
+																			 HAVING AVG(length) > 130)))
+SELECT *
+FROM copias_peliculas_con_actores_con_duracion_media_mayor_130
+ORDER BY film_id, store_id, inventory_id;
+
+-- Solución clase
+SELECT DISTINCT inventory_id, film_id, store_id
+FROM inventory
+	JOIN film USING (film_id)
+    JOIN film_actor USING (film_id)
+WHERE actor_id IN (SELECT actor_id
+				   FROM film_actor
+						JOIN film USING (film_id)
+				   GROUP BY actor_id
+                   HAVING AVG(length) > 130)
 ORDER BY film_id, store_id, inventory_id;
 
 ## Ejercicio 3:
@@ -117,9 +151,15 @@ con rating nulo, reúne esas películas en una fila propia. No muestres clasific
 películas. Ordena primero la fila de valor nulo si existe y después las clasificaciones en el
 orden de Sakila: G, PG, PG-13, R y NC-17. */
 
+-- películas por rating
+SELECT rating, COUNT(film_id)
+FROM film
+GROUP BY rating;
+
 -- actores por película
 SELECT film_id, rating, COUNT(actor_id) AS num_actores
-FROM film LEFT JOIN film_actor USING (film_id)
+FROM film 
+	LEFT JOIN film_actor USING (film_id)
 GROUP BY film_id;
 
 -- Solución (agrupar por rating)
@@ -130,6 +170,19 @@ FROM (SELECT film_id, rating, COUNT(actor_id) AS num_actores
 	  GROUP BY film_id) AS actores_por_pelicula
 GROUP BY rating
 ORDER BY rating; -- No entiendo lo de ordena primero la fila de valor nulo si existe.
+
+-- Solución (CON WITH)
+WITH num_actores_por_peli_en_rating AS (SELECT film_id, rating, COUNT(actor_id) AS num_actores
+							  FROM film_actor 
+								  RIGHT JOIN film USING (film_id)
+							  GROUP BY film_id)
+SELECT film.rating, MIN(num_actores), MAX(num_actores), COUNT(film_id)
+FROM film 
+	LEFT JOIN num_actores_por_peli_en_rating USING (film_id)
+GROUP BY rating
+ORDER BY rating;
+
+-- RECETA: Cuando quieras agrupar después de haber agrupado, probablemente se necesite una subconsulta en el FROM.
 
 ## Ejercicio 4:
 
